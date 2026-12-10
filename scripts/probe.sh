@@ -3,8 +3,9 @@
 # Runs only help, version, typo, unknown-flag and colour probes, in an empty
 # working folder with a throwaway HOME/XDG, an emptied environment, stdin from
 # /dev/null, a 10 s timeout, and no network when unprivileged namespaces allow.
-# color counts SGR colour codes; other_esc counts any other escape (terminal
-# queries, cursor moves). Subcommands may be multi-word: "stack list".
+# color counts escape codes that set a colour (bold, faint and resets are text
+# styles, which NO_COLOR allows); other_esc counts escapes that are not styling
+# (terminal queries, cursor moves). Subcommands may be multi-word: "stack list".
 set -u
 bin=${1:?usage: probe.sh /abs/path/to/binary [subcommand ...]}
 shift
@@ -20,8 +21,8 @@ envv=(env -i PATH="$PATH" HOME="$work/home" XDG_CONFIG_HOME="$work/home/.config"
   XDG_CACHE_HOME="$work/home/.cache" XDG_DATA_HOME="$work/home/.local/share"
   XDG_STATE_HOME="$work/home/.local/state" LANG=C.UTF-8 TERM=xterm-256color)
 
-color_count() { grep -cE $'\x1b\\[[0-9;]*m' "$1" 2>/dev/null || true; }
-other_esc_count() { sed -E $'s/\x1b\\[[0-9;]*m//g' "$1" | grep -c $'\x1b' || true; }
+color_count() { grep -oaE $'\x1b\\[([0-9]*;)*(3[0-9]|4[0-9]|9[0-7]|10[0-7])(;[0-9]*)*m' "$1" | wc -l; }
+other_esc_count() { sed -E $'s/\x1b\\[[0-9;]*m//g' "$1" | grep -oa $'\x1b' | wc -l; }
 
 show() {
   local label=$1 file=$2 n
