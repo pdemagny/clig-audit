@@ -19,6 +19,7 @@ CHECKLIST = Path(__file__).resolve().parent.parent / "references" / "checklist.m
 WEIGHT = {"must": 3, "soft": 1}
 CREDIT = {"pass": 1.0, "partial": 0.5, "fail": 0.0}
 VERDICTS = set(CREDIT) | {"na", "unknown", "waived"}
+EFFORTS = ("tiny", "small", "medium", "large")
 
 
 def load_rules():
@@ -93,6 +94,10 @@ def check(verdicts, rules):
             problems.append(f"{rid}: {kind} needs a reason")
         elif kind in ("partial", "fail") and not v.get("evidence"):
             problems.append(f"{rid}: {kind} needs evidence")
+        if v.get("effort") and v["effort"] not in EFFORTS:
+            problems.append(f"{rid}: effort {v['effort']!r} is not one of {list(EFFORTS)}")
+        if v.get("priority") and v["priority"] not in ("P1", "P2", "P3"):
+            problems.append(f"{rid}: priority {v['priority']!r} is not P1, P2 or P3")
     return problems
 
 

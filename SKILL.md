@@ -93,7 +93,7 @@ Write the verdicts to a JSON file:
 {"tool": "name", "commit": "<short sha>", "date": "YYYY-MM-DD",
  "verdicts": {
    "BAS-2": {"verdict": "partial", "evidence": "cmd/stack/stack.go:18; probe 'stack unknown-flag' exit=0",
-             "recommendation": "…", "priority": "P1", "effort": "small"},
+             "recommendation": "…", "priority": "P1", "effort": "tiny", "issue": "#612"},
    "OUT-17": {"verdict": "waived", "reason": "no pager, decided in #629"}}}
 ```
 
@@ -120,8 +120,17 @@ the same change fixes several rules. Each gives:
     that hangs without a TTY, telemetry without consent.
   - P2: any other failed `must` rule.
   - P3: a failed `soft` rule, or a `partial` with small impact.
-- **Effort:** small (one place, an afternoon), medium (the shared layer or
-  several commands), large (a design change).
+- **Effort:**
+  - tiny: a plain change with no design question, even when mechanical across
+    many files (add examples to every command's help, a docs section, a missing
+    short flag, a library setting).
+  - small: one place with a choice to make or logic to test, an afternoon.
+  - medium: the shared layer or several commands, with a decision.
+  - large: a design change.
+- **Issue:** the tracker issue that already covers it, if any (search open
+  issues by the rule's subject). One recommendation that bundles separate
+  capabilities is split when listed as issues, one capability each, each with
+  its own effort.
 
 Do not recommend what the project waived. When a fix would break scripts that
 depend on current behaviour, say so and pair it with FUT-2 (warn first).
@@ -135,12 +144,13 @@ Write in plain words; the reader may not know clig.dev. Structure:
 2. The score block from `score.py`, unchanged.
 3. **Holds up well:** the strongest sections, in a few bullets with evidence.
 4. **Violations**, P1 first, then P2, then P3. Each entry:
-   `**[HLP-7, HLP-6] Help has no examples or doc links** (fail, P2, small)`,
+   `**[HLP-7, HLP-6] Help has no examples or doc links** (fail, P2, tiny, #616)`,
    then a line of evidence, a line on why it matters to a user, and the change.
 5. **Not verified:** each `unknown` with what would settle it.
 6. **Waived and not applicable:** ids with their one-line reasons.
 
 Then say where the verdicts file is. If `--save` was not given, offer to keep
 it (in the repo, e.g. `docs/clig-audit.json`, or elsewhere) so the next run
-can use it as a baseline. Offer, without doing it, to turn the violations into
-issues grouped by theme, or to put the report on a shareable page.
+can use it as a baseline. Offer, without doing it, to turn the violations
+without an issue into issues (one capability each, titled by the outcome, with
+priority and effort), or to put the report on a shareable page.
