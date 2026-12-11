@@ -24,7 +24,7 @@ EFFORTS = ("tiny", "small", "medium", "large")
 
 def load_rules():
     sections, rules, current = [], {}, None
-    for line in CHECKLIST.read_text().splitlines():
+    for line in CHECKLIST.read_text(encoding="utf-8").splitlines():
         m = re.match(r"^## ([A-Z]{3}) — (.+)$", line)
         if m:
             current = m.group(1)
@@ -150,7 +150,7 @@ def main(argv):
         print(__doc__, file=sys.stderr)
         return 2
     sections, rules = load_rules()
-    raw = json.loads(Path(args[0]).read_text())
+    raw = json.loads(Path(args[0]).read_text(encoding="utf-8"))
     verdicts = normalise(raw)
     problems = check(verdicts, rules)
     if problems:
@@ -161,7 +161,7 @@ def main(argv):
     result = score(verdicts, sections, rules)
     base, changes = None, []
     if base_path:
-        braw = json.loads(Path(base_path).read_text())
+        braw = json.loads(Path(base_path).read_text(encoding="utf-8"))
         bverdicts = normalise(braw)
         bverdicts = {k: v for k, v in bverdicts.items() if k in rules}
         for rid in rules:
