@@ -1,7 +1,7 @@
 ---
 name: clig-audit
 description: 'Audits a command-line tool''s codebase against the Command Line Interface Guidelines (https://clig.dev/): checks every guideline against the code and a freshly built binary, scores each section and the whole tool out of 100, and gives a recommendation for every violation with its evidence. Read-only: it changes no code and runs the binary only in a sandbox. Re-runnable: a saved verdicts file becomes the baseline of the next run, which shows the score delta and which rules changed. Use for "clig-audit", "check this CLI against clig.dev", "how good is our CLI UX", "CLI guidelines review", or to re-measure after fixing earlier clig findings.'
-compatibility: Needs a shell with bash and python3. Runtime probes are best isolated on Linux with bubblewrap (bwrap) or unshare; elsewhere they run with weaker isolation and the skill restricts them.
+compatibility: Needs a shell with bash and python3. Runtime probes need bubblewrap (bwrap) on Linux; without it they are skipped unless the user opts in to running them unsandboxed.
 ---
 
 Audit a CLI against clig.dev with the fixed rule catalogue in
@@ -102,15 +102,19 @@ found a parser that ignores unknown flags or runs near-miss command names,
 pass no `--full` at all and judge those rules from the code.
 
 Every probe runs in its own empty folder with a throwaway HOME, an emptied
-environment, stdin closed and a 10 s timeout. The log's `isolation:` line says
-what else holds. With bubblewrap the filesystem is read-only outside that
-folder, the usual credential folders and service sockets are hidden, the
-network is off and nothing outlives the probe. Without it the log carries a
-`WARNING`: the filesystem is writable and the network may be on, so pass no
-`--full` subcommand and treat every probe as running on the real machine.
-Either way the rest of the disk stays readable: the sandbox contains a
-careless tool, not a hostile one, so do not build and probe a repo the user
-does not trust.
+environment, stdin closed and a 10 s timeout. With bubblewrap the filesystem
+is read-only outside that folder, the usual credential folders and service
+sockets are hidden, the network is off and nothing outlives the probe. The
+rest of the disk stays readable: the sandbox contains a careless tool, not a
+hostile one, so do not build and probe a repo the user does not trust.
+
+Without a working bubblewrap (macOS, or Linux without `bwrap`), `probe.sh`
+refuses to run. Do not work around it and never add `--unsandboxed` on your
+own. Tell the user and let them choose: install bubblewrap; skip the runtime
+probes (those rules become `unknown`); or allow `--unsandboxed`, which runs
+the tool on the real machine. If they allow it, the script refuses `--full`,
+the log carries a `WARNING`, and every probe, hand probes included, must be a
+command line that prints help or fails while parsing its arguments.
 
 Read the log; each probe prints exit code, timing, `color` (colour codes) and
 `other_esc` (terminal queries, cursor moves) counts, and the first lines of
@@ -133,9 +137,8 @@ TTY, ARG-12 flag order, a `-o json` read). Run each through the same sandbox:
 Before each hand probe, find in the code where that command line stops, and
 run it only when it stops before any side effect: an argument error, a
 refused prompt, or a read of local state that the empty HOME leaves blank.
-When the log carries the `WARNING`, hand probes are limited to command lines
-that fail while parsing arguments. `HOME`, `TMPDIR` and `XDG_*` cannot be
-overridden; a subcommand given to the survey is command words only.
+`HOME`, `TMPDIR`, `XDG_*` and `PATH` cannot be overridden; a subcommand given
+to the survey is command words only, never flags.
 
 ## 3. Judge every rule
 
