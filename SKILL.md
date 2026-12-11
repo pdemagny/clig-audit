@@ -77,6 +77,15 @@ unignored files into the repo, copy the tree to the temp folder and build
 there. If the binary cannot be built this way, skip the probes, mark the
 rules that need a runtime check `unknown` and say why.
 
+For an interpreted tool, compile its bytecode at install time
+(`uv pip install --compile-bytecode`, `python -m compileall` on the
+virtualenv): the sandbox is read-only, so nothing is cached between probes and
+start-up times would be overstated. A tool written to run from its checkout
+(defaults computed from the source file's location, data files beside the
+code) will not find them once installed elsewhere: note it for ARG-6 and
+CFG-4, and give read probes the copied tree's files through the tool's own
+flags.
+
 Then survey it:
 
 ```
@@ -98,7 +107,10 @@ what else holds: with bubblewrap the filesystem is read-only outside the
 throwaway folder and the network is off; without it the filesystem is
 writable, and the network may be on. Read the log; each probe prints exit
 code, timing, `color` (colour codes) and `other_esc` (terminal queries, cursor
-moves) counts, and the first lines of stdout and stderr. The `tty-*` colour
+moves) counts, and the first lines of stdout and stderr (help output nearly
+in full). Timings include some sandbox overhead and swell on a busy machine:
+before judging ROB-2 on them, repeat a `--hand … --version` probe a few times
+and take the lowest. The `tty-*` colour
 probes use `--help`: if help is never coloured (`tty-color` shows `color=0`),
 judge OUT-12 on a read command that does colour its output, with a hand probe.
 

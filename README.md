@@ -6,6 +6,13 @@ a global score, and a recommendation for every violation, with evidence. It
 works in any harness that loads `SKILL.md` skills (Claude Code, Codex, OpenCode,
 Antigravity and others) and with any model.
 
+The rules are about what a user sees, so the tool's language does not matter
+to them. So far the whole audit has been run on a Go CLI (cobra) and a Python
+one (click, installed in a virtualenv). Compiled single-binary tools are the
+easiest case. Tools that only run from their checkout, need a version-manager
+shim or a long build get fewer runtime checks: what cannot be probed safely is
+reported as not verified, not guessed.
+
 - `SKILL.md`: the audit workflow and its safety rules.
 - `references/checklist.md`: the 101 rules (16 sections) with stable ids and weights.
 - `scripts/probe.sh`: sandboxed help, typo, unknown-flag and colour probes of a built binary.
