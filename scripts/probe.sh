@@ -86,8 +86,8 @@ show() {
   local label=$1 file=$2 n
   n=$(($(wc -l <"$file")))
   echo "--- $label ($n lines)"
-  head -n 25 "$file"
-  ((n > 25)) && echo "… ($((n - 25)) more)"
+  head -n "$max_lines" "$file"
+  ((n > max_lines)) && echo "… ($((n - max_lines)) more)"
 }
 
 # run LABEL [VAR=value]... BIN [ARG]...
@@ -138,6 +138,10 @@ tty_run() {
 
 typo() { local w=$1; ((${#w} > 2)) && echo "${w:0:1}${w:2}" || echo "${w}x"; }
 
+# Lines shown per stream: help is read in full to judge it, the rest is sampled.
+max_lines=25
+[[ $mode == hand ]] && max_lines=200
+
 echo "# probes of $name"
 echo "isolation: empty cwd, throwaway HOME/XDG/TMPDIR, env -i, stdin </dev/null, timeout 10s, filesystem $fs, network $network"
 
@@ -152,7 +156,7 @@ if [[ $mode == hand ]]; then
 fi
 
 if ((skip_bare)); then echo; echo "### bare skipped (--skip-bare)"; else run bare "$bin"; fi
-run help-long "$bin" --help
+max_lines=80; run help-long "$bin" --help; max_lines=25
 run help-short "$bin" -h
 run help-cmd "$bin" help
 run version-long "$bin" --version
@@ -170,7 +174,7 @@ while (($#)); do
   shift
   read -ra w <<<"$s"
   [[ -n $first ]] || first=$s
-  run "$s --help" "$bin" "${w[@]}" --help
+  max_lines=80; run "$s --help" "$bin" "${w[@]}" --help; max_lines=25
   run "help $s" "$bin" help "${w[@]}"
   if ((full)); then
     run "$s unknown-flag" "$bin" "${w[@]}" --definitely-not-a-flag
