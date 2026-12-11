@@ -8,8 +8,10 @@ VERDICTS.json:
    "verdicts": {"HLP-1": {"verdict": "pass", "evidence": "...", "reason": "..."}, ...}}
 verdict is one of pass, partial, fail, na, unknown, waived.
 na and waived need a reason; partial and fail need evidence.
-Exits 2 when a rule has no verdict or a verdict is malformed.
+Exits 2 when a rule has no verdict, a verdict is malformed, or a file cannot
+be read.
 """
+import argparse
 import json
 import re
 import sys
@@ -43,11 +45,40 @@ def grade(score):
     return "F"
 
 
-def normalise(raw):
-    v = raw.get("verdicts", raw)
+class BadInput(Exception):
+    """A verdicts file that cannot be read as one."""
+
+
+def load(path):
+    """The file's metadata and its verdicts as {rule id: {"verdict": ...}}.
+    Verdicts may be an id-keyed object or a list of objects with an "id", and
+    a verdict may be given as a bare string."""
+    try:
+        raw = json.loads(Path(path).read_text(encoding="utf-8"))
+    except (OSError, ValueError) as err:
+        raise BadInput(f"{path}: {err}") from err
+    v = raw.get("verdicts", raw) if isinstance(raw, dict) else raw
     if isinstance(v, list):
+        if not all(isinstance(item, dict) and isinstance(item.get("id"), str) for item in v):
+            raise BadInput(f"{path}: every item of a verdicts list needs an \"id\"")
         v = {item["id"]: item for item in v}
-    return {k: (x if isinstance(x, dict) else {"verdict": x}) for k, x in v.items()}
+    if not isinstance(v, dict):
+        raise BadInput(f"{path}: expected an object of verdicts keyed by rule id")
+    verdicts = {}
+    for rid, x in v.items():
+        if isinstance(x, str):
+            x = {"verdict": x}
+        if not isinstance(x, dict):
+            raise BadInput(f"{path}: {rid}: expected an object or a verdict name")
+        verdicts[rid] = x
+    return (raw if isinstance(raw, dict) else {}), verdicts
+
+
+def label(value, fallback="?"):
+    """A metadata string made safe to print inside the report: one line,
+    printable, short."""
+    text = "".join(ch for ch in str(value or "") if ch.isprintable()).replace("`", "'").strip()
+    return text[:60] or fallback
 
 
 def score(verdicts, sections, rules):
@@ -88,7 +119,7 @@ def check(verdicts, rules):
             problems.append(f"{rid}: not in the checklist")
             continue
         kind = v.get("verdict")
-        if kind not in VERDICTS:
+        if not isinstance(kind, str) or kind not in VERDICTS:
             problems.append(f"{rid}: verdict {kind!r} is not one of {sorted(VERDICTS)}")
         elif kind in ("na", "waived") and not v.get("reason"):
             problems.append(f"{rid}: {kind} needs a reason")
@@ -108,10 +139,10 @@ def cell(score):
 def markdown(meta, result, base=None, changes=()):
     head = f"**Global: {cell(result['global'])}/100 ({result['grade']})**"
     if base and base["global"] is not None and result["global"] is not None:
-        head += f" ({result['global'] - base['global']:+d} since {base.get('label', 'baseline')})"
+        head += f" ({result['global'] - base['global']:+d} since {base['label']})"
     c = result["counts"]
     lines = [
-        f"clig.dev audit of `{meta.get('tool', '?')}` at {meta.get('commit', '?')} ({meta.get('date', '?')})",
+        f"clig.dev audit of `{label(meta.get('tool'))}` at {label(meta.get('commit'))} ({label(meta.get('date'))})",
         "",
         head,
         f"{c['pass']} pass · {c['partial']} partial · {c['fail']} fail · {c['na']} n/a · "
@@ -139,19 +170,20 @@ def markdown(meta, result, base=None, changes=()):
 
 
 def main(argv):
-    args = [a for a in argv if not a.startswith("--")]
-    as_json = "--json" in argv
-    base_path = None
-    if "--baseline" in argv:
-        i = argv.index("--baseline")
-        base_path = argv[i + 1]
-        args.remove(base_path)
-    if len(args) != 1:
-        print(__doc__, file=sys.stderr)
-        return 2
+    parser = argparse.ArgumentParser(
+        description="Score clig.dev audit verdicts against references/checklist.md.")
+    parser.add_argument("verdicts", metavar="VERDICTS.json")
+    parser.add_argument("--baseline", metavar="OLD.json", help="an earlier run to compare with")
+    parser.add_argument("--json", action="store_true", help="print JSON instead of markdown")
+    args = parser.parse_args(argv)  # exits 2 on a usage error
+
     sections, rules = load_rules()
-    raw = json.loads(Path(args[0]).read_text(encoding="utf-8"))
-    verdicts = normalise(raw)
+    try:
+        meta, verdicts = load(args.verdicts)
+        bmeta, bverdicts = load(args.baseline) if args.baseline else ({}, None)
+    except BadInput as err:
+        print(f"score.py: {err}", file=sys.stderr)
+        return 2
     problems = check(verdicts, rules)
     if problems:
         print("verdicts incomplete or malformed:", file=sys.stderr)
@@ -160,21 +192,22 @@ def main(argv):
         return 2
     result = score(verdicts, sections, rules)
     base, changes = None, []
-    if base_path:
-        braw = json.loads(Path(base_path).read_text(encoding="utf-8"))
-        bverdicts = normalise(braw)
-        bverdicts = {k: v for k, v in bverdicts.items() if k in rules}
+    if bverdicts is not None:
+        # A baseline may predate rules or hold ones since removed: unknown
+        # rules are dropped, missing or unreadable verdicts count as unknown.
+        old = {}
         for rid in rules:
-            bverdicts.setdefault(rid, {"verdict": "unknown"})
-        base = score(bverdicts, sections, rules)
-        base["label"] = braw.get("date") or braw.get("commit") or "baseline"
-        changes = [(rid, bverdicts[rid]["verdict"], verdicts[rid]["verdict"])
-                   for rid in rules if bverdicts[rid]["verdict"] != verdicts[rid]["verdict"]]
-    if as_json:
+            kind = bverdicts.get(rid, {}).get("verdict")
+            old[rid] = {"verdict": kind if isinstance(kind, str) and kind in VERDICTS else "unknown"}
+        base = score(old, sections, rules)
+        base["label"] = label(bmeta.get("date") or bmeta.get("commit"), "baseline")
+        changes = [(rid, old[rid]["verdict"], verdicts[rid]["verdict"])
+                   for rid in rules if old[rid]["verdict"] != verdicts[rid]["verdict"]]
+    if args.json:
         print(json.dumps({"result": result, "baseline": base,
                           "changes": [dict(zip(("id", "from", "to"), c)) for c in changes]}, indent=2))
     else:
-        print(markdown(raw, result, base, changes))
+        print(markdown(meta, result, base, changes))
     return 0
 
 
