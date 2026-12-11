@@ -55,6 +55,10 @@ environment, no stdin, a 10 s limit and, with bubblewrap, a read-only
 filesystem and no network. Commands that change or delete things are judged
 from their code and `--help`, never run.
 
+The sandbox is there to contain a careless tool, not a hostile one: files
+outside the usual credential folders stay readable, and without bubblewrap
+there is no filesystem or network barrier at all. Audit code you trust.
+
 ## Credits
 
 The rule catalogue paraphrases the Command Line Interface Guidelines by Aanand
