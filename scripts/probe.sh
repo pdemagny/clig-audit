@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
-# usage: probe.sh [--skip-bare] /abs/path/to/binary [SUB | --full SUB]...
-#        probe.sh --hand [--tty] [VAR=value]... /abs/path/to/binary [ARG]...
+# usage: probe.sh [--unsandboxed] [--skip-bare] /abs/path/to/binary [SUB | --full SUB]...
+#        probe.sh [--unsandboxed] --hand [--tty] [VAR=value]... /abs/path/to/binary [ARG]...
 #
 # Survey mode runs help, version, typo, unknown-flag and colour probes of the
 # root command. Each SUB ("stack" or "stack list") gets help probes only;
@@ -14,12 +14,17 @@
 #
 # Isolation, every run: its own empty working folder and throwaway
 # HOME/XDG/TMPDIR, emptied environment, stdin from /dev/null, no inherited
-# file descriptors, 10 s timeout. With bubblewrap the filesystem is read-only
-# outside that run's folder, /run and the usual credential folders and
-# sockets are hidden, the network is off and nothing outlives the run; with
-# only unshare the network is off; with neither, nothing more. The header
-# line says which applies. Even with bubblewrap the rest of the disk stays
-# readable: this contains a careless tool, not a hostile one.
+# file descriptors, 10 s timeout, files capped at 64 MiB. With bubblewrap the
+# filesystem is read-only outside that run's folder, /run and the usual
+# credential folders and sockets are hidden, the network is off and nothing
+# outlives the run. Even then the rest of the disk stays readable: this
+# contains a careless tool, not a hostile one.
+#
+# Without a working bubblewrap the script refuses to run. --unsandboxed lifts
+# that, for the person running the audit to decide, never the agent: the tool
+# then runs on the real machine (network off if unshare works), --full is
+# refused, and only command lines that print help or fail while parsing their
+# arguments should be probed. The header line says which isolation applies.
 #
 # color counts escape codes that set a colour (bold, faint and resets are text
 # styles, which NO_COLOR allows); other_esc counts escapes that are not styling
@@ -29,12 +34,13 @@ set -u
 usage() { sed -n '2,3s/^# \{0,1\}//p' "$0" >&2; exit 2; }
 die() { echo "probe.sh: $*" >&2; exit 2; }
 
-mode=survey tty=0 skip_bare=0
+mode=survey tty=0 skip_bare=0 unsandboxed=0
 while (($#)); do
   case $1 in
     --hand) mode=hand ;;
     --tty) tty=1 ;;
     --skip-bare) skip_bare=1 ;;
+    --unsandboxed) unsandboxed=1 ;;
     -*) usage ;;
     *) break ;;
   esac
@@ -47,7 +53,7 @@ if [[ $mode == hand ]]; then
   while [[ ${1-} =~ ^[A-Za-z_][A-Za-z0-9_]*= ]]; do
     # The throwaway folders are the isolation: they cannot be pointed elsewhere.
     case ${1%%=*} in
-      HOME | TMPDIR | XDG_*) die "${1%%=*} cannot be overridden: every probe gets a throwaway one" ;;
+      HOME | TMPDIR | XDG_* | PATH) die "${1%%=*} cannot be overridden: it is part of the isolation" ;;
     esac
     envs+=("$1")
     shift
@@ -137,6 +143,13 @@ if command -v bwrap >/dev/null &&
 elif command -v unshare >/dev/null && "${unshare_cmd[@]}" true 2>/dev/null; then
   tier=unshare network=off leftovers=
 fi
+if [[ $tier != bwrap ]]; then
+  ((unsandboxed)) || die "no working bubblewrap (bwrap), so no filesystem sandbox: refusing to run $name.
+Install bubblewrap, or have the person running the audit decide on --unsandboxed (see the header of this script)."
+  for full in ${fulls[@]+"${fulls[@]}"}; do
+    ((full)) && die "--full is refused with --unsandboxed: those probes could run the subcommand for real"
+  done
+fi
 
 # new_box: a fresh folder for one probe, and launch[], the command prefix
 # that runs something inside it.
@@ -158,18 +171,28 @@ new_box() {
 in_box() {
   local out=$1 err=$2
   shift 2
-  (
+  # The braces send bash's own "Killed" notice for a timed-out probe to
+  # /dev/null; the probe's stderr is set inside.
+  { (
     cd "$box/cwd" || exit 126
-    exec 3>&- 4>&- 5>&- 6>&- 7>&- 8>&- 9>&- </dev/null >"$out"
+    for fd in /dev/fd/*; do
+      fd=${fd##*/}
+      [[ $fd =~ ^[0-9]+$ ]] && ((fd > 2)) && eval "exec $fd>&-" 2>/dev/null
+    done
+    ulimit -f 65536 2>/dev/null # 64 MiB a file, in 1024-byte blocks
+    exec </dev/null >"$out"
     if [[ $err == - ]]; then exec 2>&1; else exec 2>"$err"; fi
     exec "${launch[@]}" "$@"
-  )
+  ); } 2>/dev/null
 }
 
+coarse_clock=0
 if [[ ${EPOCHREALTIME-} =~ ^[0-9]+[.,][0-9]{6}$ ]]; then now_ms() { local t=${EPOCHREALTIME/[.,]/}; echo $((t / 1000)); }
 elif [[ $(date +%N 2>/dev/null) =~ ^[0-9]+$ ]]; then now_ms() { echo $(($(date +%s%N) / 1000000)); }
 elif command -v perl >/dev/null; then now_ms() { perl -MTime::HiRes=time -e 'printf "%d\n", time * 1000'; }
-else now_ms() { echo $(($(date +%s) * 1000)); }
+else
+  now_ms() { echo $(($(date +%s) * 1000)); }
+  coarse_clock=1
 fi
 
 # 39 and 49 reset the colour, so they do not count as setting one.
@@ -215,9 +238,11 @@ run() {
 # Help is read nearly in full to judge it; other output is sampled.
 run_help() { local max_lines=80; run "$@"; }
 
+# Which script(1): util-linux, BSD (macOS), or one that takes neither form.
 if ! command -v script >/dev/null; then pty=none
 elif script --version 2>&1 | grep -q util-linux; then pty=linux
-else pty=bsd
+elif script -q /dev/null true >/dev/null 2>&1 </dev/null; then pty=bsd
+else pty=none
 fi
 
 # util-linux script hands its command to sh as one string: quote for sh.
@@ -234,7 +259,7 @@ tty_run() {
   while [[ $1 != "$bin" ]]; do pre+=("$1"); shift; done
   local o="$capture/tty" code
   if [[ $pty == none ]]; then
-    echo; echo "### $label skipped: script(1) not found"; return
+    echo; echo "### $label skipped: no usable script(1)"; return
   fi
   new_box
   if [[ $pty == linux ]]; then
@@ -260,9 +285,13 @@ overhead=$(($(now_ms) - t0))
 
 echo "# probes of $name"
 echo "isolation: own empty cwd and throwaway HOME/XDG/TMPDIR per probe, env -i, stdin </dev/null, timeout 10s, filesystem $fs, network $network$leftovers"
-echo "timing: ms= includes about $overhead ms of launch overhead (measured once on \`true\`)"
+if ((coarse_clock)); then
+  echo "timing: this system's clock only counts whole seconds here, so ms= is not usable"
+else
+  echo "timing: ms= includes about $overhead ms of launch overhead (measured once on \`true\`)"
+fi
 if [[ $tier != bwrap ]]; then
-  echo "WARNING: no filesystem sandbox. Probe only command lines that print help or fail while parsing their arguments."
+  echo "WARNING: --unsandboxed, no filesystem sandbox. Probe only command lines that print help or fail while parsing their arguments."
 fi
 
 if [[ $mode == hand ]]; then

@@ -22,6 +22,12 @@ WEIGHT = {"must": 3, "soft": 1}
 CREDIT = {"pass": 1.0, "partial": 0.5, "fail": 0.0}
 VERDICTS = set(CREDIT) | {"na", "unknown", "waived"}
 EFFORTS = ("tiny", "small", "medium", "large")
+PRIORITIES = ("P1", "P2", "P3")
+
+
+def percent(got, mx):
+    """got out of mx as a whole percentage, halves rounded up."""
+    return int(100 * got / mx + 0.5)
 
 
 def load_rules():
@@ -101,10 +107,10 @@ def score(verdicts, sections, rules):
         max_all += mx
         out["sections"].append({
             "code": code, "name": name,
-            "score": round(100 * got / mx) if mx else None,
+            "score": percent(got, mx) if mx else None,
             "counts": counts,
         })
-    out["global"] = round(100 * got_all / max_all) if max_all else None
+    out["global"] = percent(got_all, max_all) if max_all else None
     out["grade"] = grade(out["global"]) if out["global"] is not None else "-"
     return out
 
@@ -127,8 +133,8 @@ def check(verdicts, rules):
             problems.append(f"{rid}: {kind} needs evidence")
         if v.get("effort") and v["effort"] not in EFFORTS:
             problems.append(f"{rid}: effort {v['effort']!r} is not one of {list(EFFORTS)}")
-        if v.get("priority") and v["priority"] not in ("P1", "P2", "P3"):
-            problems.append(f"{rid}: priority {v['priority']!r} is not P1, P2 or P3")
+        if v.get("priority") and v["priority"] not in PRIORITIES:
+            problems.append(f"{rid}: priority {v['priority']!r} is not one of {list(PRIORITIES)}")
     return problems
 
 
