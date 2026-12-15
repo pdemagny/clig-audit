@@ -7,7 +7,9 @@ written for any harness that loads `SKILL.md` skills and for any model; see
 [What has been tested](#what-has-been-tested) for where it has actually run.
 
 - `SKILL.md`: the audit workflow and its safety rules.
-- `references/checklist.md`: the 101 rules (16 sections) with stable ids and weights.
+- `references/checklist.md`: the 101 rules (16 sections) with stable ids and weights,
+  and the upstream clig.dev commit they were last checked against. A weekly
+  workflow opens an issue when clig.dev changes after that commit.
 - `scripts/probe.sh`: sandboxed help, typo, unknown-flag and colour probes of a built binary.
 - `scripts/score.py`: scores a verdicts file, refuses incomplete ones, compares with a baseline.
 
