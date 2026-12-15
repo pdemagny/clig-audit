@@ -1,0 +1,15 @@
+{
+  "$schema": "https://raw.githubusercontent.com/googleapis/release-please/main/schemas/config.json",
+  "release-type": "simple",
+  "include-component-in-tag": false,
+  "initial-version": "0.1.0",
+  "packages": {
+    ".": {
+      "package-name": "clig-audit",
+      "extra-files": [
+        "README.md",
+        "SKILL.md"
+      ]
+    }
+  }
+}
