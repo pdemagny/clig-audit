@@ -26,9 +26,7 @@ Or link a clone into your agent's skills folder yourself, for example:
 ln -s ~/Projects/clig-audit ~/.claude/skills/clig-audit
 ```
 
-Then ask for a clig audit in a CLI's repository (`/clig-audit` where the
-harness has slash commands). Pass `--save <file>` to keep the verdicts and
-`--baseline <file>` on a later run to see what changed.
+Then see [Usage](#usage).
 
 ## Requirements
 
@@ -36,6 +34,91 @@ harness has slash commands). Pass `--save <file>` to keep the verdicts and
 - [bubblewrap](https://github.com/containers/bubblewrap) (`bwrap`) on Linux,
   for the runtime probes. Without it `scripts/probe.sh` refuses to run, and
   the audit is done from the code alone unless you allow `--unsandboxed`.
+
+### Installing bubblewrap on Linux
+
+```
+sudo apt install bubblewrap      # Debian, Ubuntu
+sudo dnf install bubblewrap      # Fedora, RHEL, CentOS Stream
+sudo pacman -S bubblewrap        # Arch
+sudo zypper install bubblewrap   # openSUSE
+sudo apk add bubblewrap          # Alpine
+```
+
+Check that it can create a sandbox (it needs unprivileged user namespaces):
+
+```
+bwrap --ro-bind / / --unshare-all --die-with-parent true && echo "bubblewrap works"
+```
+
+If this fails with `Permission denied` or `No permissions to create new
+namespace`, your system blocks unprivileged user namespaces. This is common in
+containers, and on some hardened kernels or AppArmor setups. Allow them for
+`bwrap`, or audit from the code alone.
+
+bubblewrap does not exist on macOS. See below.
+
+## Usage
+
+Run the audit from the root of the CLI's repository. The examples use Claude
+Code (`claude`). In another harness, type the same request in its prompt (as a
+slash command if it has them, otherwise in words such as "run a clig audit and
+save the verdicts to clig-verdicts.json").
+
+### Linux
+
+A first audit, saving the verdicts so a later run can compare against them:
+
+```
+cd path/to/your-cli
+claude "/clig-audit --save clig-verdicts.json"
+```
+
+A later audit, compared with the previous one. The report adds the score delta
+per section and lists every rule whose verdict changed. This overwrites the
+saved file with the new verdicts. Use another `--save` path to keep both.
+
+```
+cd path/to/your-cli
+claude "/clig-audit --baseline clig-verdicts.json --save clig-verdicts.json"
+```
+
+### macOS
+
+macOS has no bubblewrap, so `scripts/probe.sh` refuses to run the tool and
+the audit asks you how to go on. Answer up front to skip that question.
+
+Code only (safest; rules that need a runtime check are reported as not
+verified):
+
+```
+cd path/to/your-cli
+claude "/clig-audit --save clig-verdicts.json, skip the runtime probes"
+claude "/clig-audit --baseline clig-verdicts.json --save clig-verdicts.json, skip the runtime probes"
+```
+
+Or allow unsandboxed probes. These run the built tool on your real machine,
+limited to command lines that print help or fail on their arguments (see
+[What it will not do](#what-it-will-not-do)):
+
+```
+cd path/to/your-cli
+claude "/clig-audit --save clig-verdicts.json, I allow --unsandboxed probes"
+claude "/clig-audit --baseline clig-verdicts.json --save clig-verdicts.json, I allow --unsandboxed probes"
+```
+
+The audit has not been tested on macOS yet (see
+[What has been tested](#what-has-been-tested)).
+
+### Re-print a report without auditing again
+
+`scripts/score.py` scores a saved verdicts file on any system. Use the path of
+the installed skill, for example `~/.claude/skills/clig-audit`:
+
+```
+python3 -I ~/.claude/skills/clig-audit/scripts/score.py clig-verdicts.json
+python3 -I ~/.claude/skills/clig-audit/scripts/score.py clig-verdicts.json --baseline old-verdicts.json
+```
 
 ## What it will not do
 
@@ -99,6 +182,25 @@ Not tested:
 Expect fewer runtime checks for tools that only run from their checkout, need
 a version-manager shim, or have a long build. What cannot be probed safely is
 reported as not verified, not guessed.
+
+## Development
+
+The shell and Python scripts are checked with
+[shellcheck](https://www.shellcheck.net/) and [ruff](https://docs.astral.sh/ruff/)
+(lint and format) through [pre-commit](https://pre-commit.com/). The same
+hooks run on every pull request.
+
+```
+pre-commit install            # run the hooks on each commit
+pre-commit run --all-files    # run them once on the whole repo
+```
+
+## License
+
+[MIT](LICENSE), except the rule catalogue in `references/checklist.md`.
+It adapts the Command Line Interface Guidelines, so it is licensed
+[CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/) like its
+source (see Credits).
 
 ## Credits
 

@@ -3,7 +3,9 @@
 Paraphrased from the Command Line Interface Guidelines (https://clig.dev/) by
 Aanand Prasad, Ben Firshman, Carl Tashian and Eva Parish, CC BY-SA 4.0
 (https://github.com/cli-guidelines/cli-guidelines). The rule ids are this
-skill's own numbering.
+skill's own numbering. This catalogue is an adaptation of that work and is
+licensed CC BY-SA 4.0 too (https://creativecommons.org/licenses/by-sa/4.0/),
+not under the MIT licence of the rest of this repository.
 
 `scripts/score.py` parses the tables below: a row is `| ID | must|soft | rule | how to check |`
 and a section is a `## CODE — Name` heading. Keep that shape when editing.
