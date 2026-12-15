@@ -1,5 +1,12 @@
 # Changelog
 
+## [0.2.0](https://github.com/pdemagny/clig-audit/compare/v0.1.0...v0.2.0) (2026-12-15)
+
+
+### Features
+
+* pin the catalogue to its upstream clig.dev commit and watch for drift ([9c9146d](https://github.com/pdemagny/clig-audit/commit/9c9146dd3817e4598ddad6874da607b7eaffb610))
+
 ## 0.1.0 (2026-12-15)
 
 
