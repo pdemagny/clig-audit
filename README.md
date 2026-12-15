@@ -199,7 +199,7 @@ pre-commit run --all-files    # run them once on the whole repo
 
 ## Status
 
-Version 0.1.0. See [CHANGELOG.md](CHANGELOG.md). <!-- x-release-please-version -->
+Version 0.2.0. See [CHANGELOG.md](CHANGELOG.md). <!-- x-release-please-version -->
 
 Releases are cut by [release-please](https://github.com/googleapis/release-please)
 from the conventional commits on `main`: it keeps a release PR open, and

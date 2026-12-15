@@ -3,7 +3,7 @@ name: clig-audit
 description: 'Audits a command-line tool''s codebase against the Command Line Interface Guidelines (https://clig.dev/): checks every guideline against the code and a freshly built binary, scores each section and the whole tool out of 100, and gives a recommendation for every violation with its evidence. Read-only: it changes no code and runs the binary only in a sandbox. Re-runnable: a saved verdicts file becomes the baseline of the next run, which shows the score delta and which rules changed. Use for "clig-audit", "check this CLI against clig.dev", "how good is our CLI UX", "CLI guidelines review", or to re-measure after fixing earlier clig findings.'
 compatibility: Needs a shell with bash and python3. Runtime probes need bubblewrap (bwrap) on Linux; without it they are skipped unless the user opts in to running them unsandboxed.
 metadata:
-  version: "0.1.0" # x-release-please-version
+  version: "0.2.0" # x-release-please-version
 ---
 
 Audit a CLI against clig.dev with the fixed rule catalogue in
