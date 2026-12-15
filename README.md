@@ -195,6 +195,15 @@ pre-commit install            # run the hooks on each commit
 pre-commit run --all-files    # run them once on the whole repo
 ```
 
+## Status
+
+Version 0.1.0. See [CHANGELOG.md](CHANGELOG.md). <!-- x-release-please-version -->
+
+Releases are cut by [release-please](https://github.com/googleapis/release-please)
+from the conventional commits on `main`: it keeps a release PR open, and
+merging it bumps the version, writes CHANGELOG.md, tags and publishes the
+GitHub Release. Do not edit the version or CHANGELOG.md by hand.
+
 ## License
 
 [MIT](LICENSE), except the rule catalogue in `references/checklist.md`.
