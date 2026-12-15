@@ -32,8 +32,14 @@ def percent(got, mx):
 
 
 def load_rules():
-    sections, rules, current = [], {}, None
+    """The checklist's sections, its rules, and the upstream commit it was
+    last checked against (short sha, or "?" if the line is missing)."""
+    sections, rules, current, upstream = [], {}, None, "?"
     for line in CHECKLIST.read_text(encoding="utf-8").splitlines():
+        m = re.match(r"^Upstream: \S+@([0-9a-f]{7,40})\b", line)
+        if m:
+            upstream = m.group(1)[:7]
+            continue
         m = re.match(r"^## ([A-Z]{3}) — (.+)$", line)
         if m:
             current = m.group(1)
@@ -42,7 +48,7 @@ def load_rules():
         m = re.match(r"^\| ([A-Z]{3}-\d+) \| (must|soft) \| (.+?) \|", line)
         if m:
             rules[m.group(1)] = {"section": current, "level": m.group(2), "rule": m.group(3)}
-    return sections, rules
+    return sections, rules, upstream
 
 
 def grade(score):
@@ -146,13 +152,16 @@ def cell(score):
     return "–" if score is None else str(score)
 
 
-def markdown(meta, result, base=None, changes=()):
+def markdown(meta, result, upstream, base=None, changes=()):
     head = f"**Global: {cell(result['global'])}/100 ({result['grade']})**"
     if base and base["global"] is not None and result["global"] is not None:
         head += f" ({result['global'] - base['global']:+d} since {base['label']})"
     c = result["counts"]
     lines = [
-        f"clig.dev audit of `{label(meta.get('tool'))}` at {label(meta.get('commit'))} ({label(meta.get('date'))})",
+        (
+            f"clig.dev audit of `{label(meta.get('tool'))}` at {label(meta.get('commit'))}"
+            f" ({label(meta.get('date'))}), against the guidelines at cli-guidelines@{upstream}"
+        ),
         "",
         head,
         (
@@ -194,7 +203,7 @@ def main(argv):
     parser.add_argument("--json", action="store_true", help="print JSON instead of markdown")
     args = parser.parse_args(argv)  # exits 2 on a usage error
 
-    sections, rules = load_rules()
+    sections, rules, upstream = load_rules()
     try:
         meta, verdicts = load(args.verdicts)
         bmeta, bverdicts = load(args.baseline) if args.baseline else ({}, None)
@@ -229,6 +238,7 @@ def main(argv):
         print(
             json.dumps(
                 {
+                    "upstream": upstream,
                     "result": result,
                     "baseline": base,
                     "changes": [dict(zip(("id", "from", "to"), c)) for c in changes],
@@ -237,7 +247,7 @@ def main(argv):
             )
         )
     else:
-        print(markdown(meta, result, base, changes))
+        print(markdown(meta, result, upstream, base, changes))
     return 0
 
 

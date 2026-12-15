@@ -7,6 +7,14 @@ skill's own numbering. This catalogue is an adaptation of that work and is
 licensed CC BY-SA 4.0 too (https://creativecommons.org/licenses/by-sa/4.0/),
 not under the MIT licence of the rest of this repository.
 
+Upstream: cli-guidelines/cli-guidelines@2bd6023eae2aa60a374c4e7275f935d0917c6c86 (content/_index.md, 2026-01-26)
+
+That line is the upstream commit this catalogue was last checked against.
+`scripts/score.py` prints it in every report, and a weekly workflow
+(`.github/workflows/upstream.yml`) opens an issue when clig.dev changes after
+it. After bringing the rules in line with a newer upstream, update the sha
+and date.
+
 `scripts/score.py` parses the tables below: a row is `| ID | must|soft | rule | how to check |`
 and a section is a `## CODE — Name` heading. Keep that shape when editing.
 
