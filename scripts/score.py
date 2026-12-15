@@ -11,6 +11,7 @@ na and waived need a reason; partial and fail need evidence.
 Exits 2 when a rule has no verdict, a verdict is malformed, or a file cannot
 be read.
 """
+
 import argparse
 import json
 import re
@@ -66,7 +67,7 @@ def load(path):
     v = raw.get("verdicts", raw) if isinstance(raw, dict) else raw
     if isinstance(v, list):
         if not all(isinstance(item, dict) and isinstance(item.get("id"), str) for item in v):
-            raise BadInput(f"{path}: every item of a verdicts list needs an \"id\"")
+            raise BadInput(f'{path}: every item of a verdicts list needs an "id"')
         v = {item["id"]: item for item in v}
     if not isinstance(v, dict):
         raise BadInput(f"{path}: expected an object of verdicts keyed by rule id")
@@ -105,11 +106,14 @@ def score(verdicts, sections, rules):
                 got += w * CREDIT[v]
         got_all += got
         max_all += mx
-        out["sections"].append({
-            "code": code, "name": name,
-            "score": percent(got, mx) if mx else None,
-            "counts": counts,
-        })
+        out["sections"].append(
+            {
+                "code": code,
+                "name": name,
+                "score": percent(got, mx) if mx else None,
+                "counts": counts,
+            }
+        )
     out["global"] = percent(got_all, max_all) if max_all else None
     out["grade"] = grade(out["global"]) if out["global"] is not None else "-"
     return out
@@ -151,8 +155,10 @@ def markdown(meta, result, base=None, changes=()):
         f"clig.dev audit of `{label(meta.get('tool'))}` at {label(meta.get('commit'))} ({label(meta.get('date'))})",
         "",
         head,
-        f"{c['pass']} pass · {c['partial']} partial · {c['fail']} fail · {c['na']} n/a · "
-        f"{c['waived']} waived · {c['unknown']} not verified",
+        (
+            f"{c['pass']} pass · {c['partial']} partial · {c['fail']} fail · {c['na']} n/a · "
+            f"{c['waived']} waived · {c['unknown']} not verified"
+        ),
         "",
         "| Section | Score | Pass | Partial | Fail | n/a | Waived | Unverified |"
         + (" Δ |" if base else ""),
@@ -161,14 +167,18 @@ def markdown(meta, result, base=None, changes=()):
     prev = {s["code"]: s["score"] for s in base["sections"]} if base else {}
     for s in result["sections"]:
         k = s["counts"]
-        row = (f"| {s['code']} {s['name']} | {cell(s['score'])} | {k['pass']} | {k['partial']} | "
-               f"{k['fail']} | {k['na']} | {k['waived']} | {k['unknown']} |")
+        row = (
+            f"| {s['code']} {s['name']} | {cell(s['score'])} | {k['pass']} | {k['partial']} | "
+            f"{k['fail']} | {k['na']} | {k['waived']} | {k['unknown']} |"
+        )
         if base:
             old = prev.get(s["code"])
             row += " – |" if old is None or s["score"] is None else f" {s['score'] - old:+d} |"
         lines.append(row)
     lines.append("")
-    lines.append("Weights: must 3, soft 1; partial earns half. n/a, waived and unverified rules are left out of the score.")
+    lines.append(
+        "Weights: must 3, soft 1; partial earns half. n/a, waived and unverified rules are left out of the score."
+    )
     if changes:
         lines += ["", "Verdicts changed since the baseline:", ""]
         lines += [f"- {rid}: {old} → {new}" for rid, old, new in changes]
@@ -177,7 +187,8 @@ def markdown(meta, result, base=None, changes=()):
 
 def main(argv):
     parser = argparse.ArgumentParser(
-        description="Score clig.dev audit verdicts against references/checklist.md.")
+        description="Score clig.dev audit verdicts against references/checklist.md."
+    )
     parser.add_argument("verdicts", metavar="VERDICTS.json")
     parser.add_argument("--baseline", metavar="OLD.json", help="an earlier run to compare with")
     parser.add_argument("--json", action="store_true", help="print JSON instead of markdown")
@@ -204,14 +215,27 @@ def main(argv):
         old = {}
         for rid in rules:
             kind = bverdicts.get(rid, {}).get("verdict")
-            old[rid] = {"verdict": kind if isinstance(kind, str) and kind in VERDICTS else "unknown"}
+            old[rid] = {
+                "verdict": kind if isinstance(kind, str) and kind in VERDICTS else "unknown"
+            }
         base = score(old, sections, rules)
         base["label"] = label(bmeta.get("date") or bmeta.get("commit"), "baseline")
-        changes = [(rid, old[rid]["verdict"], verdicts[rid]["verdict"])
-                   for rid in rules if old[rid]["verdict"] != verdicts[rid]["verdict"]]
+        changes = [
+            (rid, old[rid]["verdict"], verdicts[rid]["verdict"])
+            for rid in rules
+            if old[rid]["verdict"] != verdicts[rid]["verdict"]
+        ]
     if args.json:
-        print(json.dumps({"result": result, "baseline": base,
-                          "changes": [dict(zip(("id", "from", "to"), c)) for c in changes]}, indent=2))
+        print(
+            json.dumps(
+                {
+                    "result": result,
+                    "baseline": base,
+                    "changes": [dict(zip(("id", "from", "to"), c)) for c in changes],
+                },
+                indent=2,
+            )
+        )
     else:
         print(markdown(meta, result, base, changes))
     return 0
